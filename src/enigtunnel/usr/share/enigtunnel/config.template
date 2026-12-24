@@ -1,0 +1,20 @@
+# /etc/enigtunnel/config: PLACEHOLDER created by the enigtunnel package
+# because no configuration existed. It defines no tunnels, so every
+# enigtunnel@NAME instance refuses to start (exit status 2) until you add a
+# `tunnel NAME { ... }` block below. The package never overwrites this file.
+#
+# Setup: /usr/share/doc/enigtunnel/README (owner root:enigtunnel, mode 0640).
+# Uncomment and edit the example below, then:
+#   systemctl enable --now enigtunnel@NAME.service
+#
+# All four mapping types are explained in
+# /usr/share/doc/enigtunnel/config.example.
+
+# tunnel office {
+#     host ssh.example.invalid;
+#     port 22;
+#     user enigtunnel-server;
+#
+#     # SERVER_LISTENER LOCAL_DESTINATION: port 7322 on the server leads to ssh here
+#     reverse 127.0.0.1:7322 127.0.0.1:22;
+# }

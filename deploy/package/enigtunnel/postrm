@@ -1,0 +1,14 @@
+#!/bin/sh
+# enigtunnel postrm: removal and purge keep /etc/enigtunnel (configuration,
+# private key, known_hosts) and the enigtunnel account.
+set -e
+
+case "$1" in
+    remove|purge)
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload || true
+        fi
+        ;;
+esac
+
+exit 0

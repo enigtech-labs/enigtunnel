@@ -1,0 +1,6 @@
+# /etc/enigtunnel/known_hosts: PLACEHOLDER created by the enigtunnel package.
+# It pins no host keys, so every tunnel refuses to start (exit status 2)
+# until you add each SSH server's host key, verified out of band, e.g.:
+#   ssh-keyscan -t ed25519 [-p PORT] HOST    (then compare ssh-keygen -lf)
+# Non-default ports are written "[host]:port". Owner root:enigtunnel, mode 0640.
+# The package never overwrites this file.

@@ -1,0 +1,9 @@
+# /etc/enigtunnel-server/authorized_keys: public keys of enigtunnel clients
+# allowed to log in as "enigtunnel-server" (root:root 0644; edit as root).
+#
+# One line per client: the client's public key, ending with a comment naming
+# the client so a single key can be found and removed. The sshd drop-in
+# already limits enigtunnel-server to port forwarding.
+#
+# Example:
+# ssh-ed25519 AAAA... office-pc

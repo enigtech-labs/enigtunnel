@@ -1,0 +1,57 @@
+enigtunnel-server
+=================
+
+Server side for the enigtunnel package. It adds a tunnel-only account,
+"enigtunnel-server", to the host's existing OpenSSH server. No second sshd is
+started. Full guide: https://github.com/enigtech-labs/enigtunnel
+
+Files
+  /etc/ssh/sshd_config.d/10-enigtunnel-server.conf  restrictions of the account (conffile)
+  /etc/enigtunnel-server/authorized_keys            client public keys (root:root 0644)
+
+What the account can do
+  - log in with a public key listed in /etc/enigtunnel-server/authorized_keys;
+    certificates are not accepted
+  - open TCP forwards: ssh -N -R (reverse, dynamic-reverse) and ssh -N -L
+  - nothing else: no shell, command, terminal, sftp, agent/X11/tun forwarding
+  - reverse listeners bind where the client asks (GatewayPorts clientspecified):
+    -R 127.0.0.1:PORT:... stays on loopback, -R 0.0.0.0:PORT:... is reachable
+    from other devices
+
+Clients are not isolated from each other. A listed key can reach everything
+this host can reach, including services on its loopback and the tunnel ports of
+other clients. List only keys that you trust with that.
+
+Add a client
+  1. On the client, take the public half of /etc/enigtunnel/identity.
+  2. As root on this host, add one line to /etc/enigtunnel-server/authorized_keys:
+       ssh-ed25519 AAAA... office-pc
+     The client's public key, ending with the client's name. Give every
+     client its own remote ports.
+  3. In the client's /etc/enigtunnel/config use `user enigtunnel-server;` and
+     pin this host's key in /etc/enigtunnel/known_hosts.
+  The keys file is read at each login; no reload is needed.
+
+Remove a client
+  Delete its line. That stops new logins only. To end its open tunnels as well:
+    sudo pkill -u enigtunnel-server
+  This disconnects all clients; the others reconnect after about 30 seconds.
+
+Check the effective settings
+  sudo sshd -T -C user=enigtunnel-server,host=client,addr=127.0.0.1
+
+If sshd_config already restricts logins with AllowUsers or AllowGroups, add
+enigtunnel-server there too. Do not create such a line for this account: it
+would lock out everyone who is not on it.
+
+If the installation stops because sshd -t rejected the configuration
+  The new file stays in place, and ssh may not start again until this is fixed.
+  Keep your session open; do not restart ssh or reboot. On systems that use
+  ssh.socket, new connections may already fail.
+  1. Correct the file that the message names, or move
+     /etc/ssh/sshd_config.d/10-enigtunnel-server.conf away.
+  2. sudo sshd -t                                (must print nothing)
+  3. sudo dpkg --configure enigtunnel-server
+
+Removing the package keeps the account's access working. Purging it deletes the
+drop-in and the client keys; the account itself stays.

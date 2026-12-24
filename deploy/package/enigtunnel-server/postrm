@@ -1,0 +1,29 @@
+#!/bin/sh
+# enigtunnel-server postrm.
+# remove: the drop-in is a conffile, so dpkg keeps it and tunnels keep working
+#         until purge; nothing to do.
+# purge:  dpkg has deleted the drop-in; delete the keys file and directory and
+#         reload a running ssh.service, so that new logins stop at once. Open
+#         sessions end only when closed. The account is kept (Debian practice
+#         for system users); without the drop-in it has no usable keys and no
+#         shell.
+set -e
+
+DIR=/etc/enigtunnel-server
+
+case "$1" in
+    purge)
+        rm -f "$DIR/authorized_keys"
+        rmdir "$DIR" 2>/dev/null || true
+        if [ -d /run/systemd/system ] && systemctl is-active --quiet ssh.service; then
+            [ -d /run/sshd ] || install -d -m 0755 /run/sshd
+            if /usr/sbin/sshd -t; then
+                systemctl reload ssh.service || true
+            else
+                echo "enigtunnel-server: sshd -t failed; ssh.service was not reloaded" >&2
+            fi
+        fi
+        ;;
+esac
+
+exit 0
