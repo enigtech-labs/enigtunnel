@@ -1,0 +1,103 @@
+#!/bin/sh
+# enigtunnel postinst: create the service identity, protected directory and
+# inert placeholder config/known_hosts/identity files if absent. Never
+# enables, starts or restarts tunnel instances, and never changes existing
+# operator files.
+set -e
+
+ACCOUNT=enigtunnel
+DIR=/etc/enigtunnel
+
+fail() {
+    echo "enigtunnel: $*" >&2
+    exit 1
+}
+
+field() {
+    printf '%s\n' "$1" | cut -d: -f"$2"
+}
+
+ensure_identity() {
+    if entry=$(getent group "$ACCOUNT"); then
+        gid=$(field "$entry" 3)
+        if [ "$gid" -lt 1 ] || [ "$gid" -gt 999 ]; then
+            fail "existing group $ACCOUNT (gid $gid) is not a system group; refusing to reuse it"
+        fi
+    else
+        addgroup --system "$ACCOUNT"
+        gid=$(field "$(getent group "$ACCOUNT")" 3)
+    fi
+
+    if entry=$(getent passwd "$ACCOUNT"); then
+        uid=$(field "$entry" 3)
+        primary=$(field "$entry" 4)
+        shell=$(field "$entry" 7)
+        if [ "$uid" -lt 1 ] || [ "$uid" -gt 999 ]; then
+            fail "existing user $ACCOUNT (uid $uid) is not a system account; refusing to reuse it"
+        fi
+        if [ "$primary" != "$gid" ]; then
+            fail "existing user $ACCOUNT has primary gid $primary, expected group $ACCOUNT ($gid)"
+        fi
+        case "$shell" in
+            /usr/sbin/nologin|/sbin/nologin|/bin/false|/usr/bin/false) ;;
+            *) fail "existing user $ACCOUNT has login shell $shell; refusing to reuse it" ;;
+        esac
+    else
+        adduser --system --ingroup "$ACCOUNT" --home /nonexistent \
+            --no-create-home --shell /usr/sbin/nologin "$ACCOUNT"
+    fi
+}
+
+ensure_directory() {
+    if [ -L "$DIR" ]; then
+        fail "$DIR is a symlink; refusing to use it"
+    elif [ -e "$DIR" ]; then
+        [ -d "$DIR" ] || fail "$DIR exists and is not a directory"
+        set -- $(stat -c '%u %G %a' "$DIR")
+        owner=$1 group=$2 mode=$3
+        [ "$owner" = 0 ] || fail "$DIR is not owned by root"
+        case "$mode" in
+            *[2367]?|*[2367]) fail "$DIR is group- or world-writable (mode $mode)" ;;
+        esac
+        if [ "$group" != "$ACCOUNT" ] || [ "$mode" != 750 ]; then
+            echo "enigtunnel: warning: $DIR is root:$group mode $mode; tunnels require root:$ACCOUNT 0750" >&2
+        fi
+    else
+        install -d -o root -g "$ACCOUNT" -m 0750 "$DIR"
+    fi
+}
+
+# Create inert placeholders only for files that do not exist (not even as a
+# dangling symlink). Existing files are never touched. The placeholders define
+# no tunnel, pin no host key and hold no key, so the runner refuses to start
+# (exit 2) until the operator provisions real content.
+ensure_placeholders() {
+    templates=/usr/share/enigtunnel
+    for spec in "config:root:0640:$templates/config.template" \
+                "known_hosts:root:0640:$templates/host-keys.template" \
+                "identity:$ACCOUNT:0600:/dev/null"; do
+        name=$(field "$spec" 1)
+        owner=$(field "$spec" 2)
+        mode=$(field "$spec" 3)
+        source=$(field "$spec" 4)
+        target="$DIR/$name"
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            continue
+        fi
+        install -o "$owner" -g "$ACCOUNT" -m "$mode" "$source" "$target"
+        echo "enigtunnel: created placeholder $target; replace it before enabling tunnels" >&2
+    done
+}
+
+case "$1" in
+    configure)
+        ensure_identity
+        ensure_directory
+        ensure_placeholders
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload || true
+        fi
+        ;;
+esac
+
+exit 0

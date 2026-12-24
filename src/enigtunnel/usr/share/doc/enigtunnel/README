@@ -1,0 +1,37 @@
+enigtunnel
+==========
+
+Full guide: https://github.com/enigtech-labs/enigtunnel
+
+Operator setup (nothing is enabled or started by the package):
+
+On install, any of config, known_hosts and identity that does not exist is
+created as an inert placeholder with the ownership and mode below: a fully
+commented config, a comment-only known_hosts and an empty identity. Tunnels
+refuse to start (exit status 2) until each is replaced with real content.
+Existing files are never changed.
+
+1. Edit /etc/enigtunnel/config (see config.example in this directory).
+2. Provision the private key and pinned host keys:
+     /etc/enigtunnel/            root:enigtunnel        0750
+     /etc/enigtunnel/config      root:enigtunnel        0640
+     /etc/enigtunnel/known_hosts root:enigtunnel        0640
+     /etc/enigtunnel/identity    enigtunnel:enigtunnel  0600
+   Files must be regular files (not symlinks). For a non-default SSH port
+   the known_hosts entry is "[host]:port". Unknown host keys are never
+   accepted automatically.
+3. systemctl enable --now enigtunnel@NAME.service for each tunnel block.
+
+Each instance is independent: a failed connection is retried every 30s
+without affecting other instances. Invalid configuration or credentials
+exit with status 2 and are not retried; see journalctl -u enigtunnel@NAME.
+Configuration edits take effect when the affected instance is restarted.
+
+SOCKS listeners have no login. A dynamic-reverse listener gives everyone who
+can reach its port on the server, local users included, access to everything
+this client can reach. Bind SOCKS listeners to loopback unless the network is
+trusted.
+
+Upgrades keep configuration and enabled state. Removal stops and disables
+enigtunnel@ instances; removal and purge keep /etc/enigtunnel and the
+enigtunnel account.

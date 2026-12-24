@@ -1,0 +1,14 @@
+Package: enigtunnel
+Version: 0.1.0-1
+Section: net
+Priority: optional
+Architecture: all
+Maintainer: EnigTech LLC <enigtunnel@enigtech.com>
+Homepage: https://github.com/enigtech-labs/enigtunnel
+Depends: python3, python3-pyparsing, openssh-client, systemd, adduser
+Description: Supervised OpenSSH tunnels to multiple servers
+ Runs one systemd instance (enigtunnel@NAME.service) per configured SSH
+ server, each carrying any mix of reverse, forward and SOCKS mappings
+ from the Nginx-style /etc/enigtunnel/config. The operator provisions
+ the configuration, private key and known_hosts, then explicitly enables
+ each instance. Installation never enables or starts tunnels.

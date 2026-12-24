@@ -1,0 +1,21 @@
+[Unit]
+Description=SSH tunnel %i
+Documentation=file:/usr/share/doc/enigtunnel/README
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=enigtunnel
+Group=enigtunnel
+ExecStart=/usr/lib/enigtunnel/enigtunnel.py %i
+Restart=on-failure
+RestartPreventExitStatus=2
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

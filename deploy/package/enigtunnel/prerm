@@ -1,0 +1,30 @@
+#!/bin/sh
+# enigtunnel prerm: on removal (not upgrade) stop and disable only this
+# package's enigtunnel@ instances. Configuration, credentials and the
+# service account are left untouched.
+set -e
+
+instances() {
+    {
+        systemctl list-units --all --plain --no-legend --full 'enigtunnel@*.service' 2>/dev/null \
+            | awk '{ print $1 }'
+        for link in /etc/systemd/system/*.wants/enigtunnel@*.service; do
+            if [ -L "$link" ] || [ -e "$link" ]; then
+                basename "$link"
+            fi
+        done
+    } | grep -E '^enigtunnel@[a-z0-9][a-z0-9-]*\.service$' | sort -u || true
+}
+
+case "$1" in
+    remove)
+        for unit in $(instances); do
+            if [ -d /run/systemd/system ]; then
+                systemctl stop "$unit" || echo "enigtunnel: warning: could not stop $unit" >&2
+            fi
+            systemctl disable "$unit" || echo "enigtunnel: warning: could not disable $unit" >&2
+        done
+        ;;
+esac
+
+exit 0

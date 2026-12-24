@@ -1,0 +1,17 @@
+Package: enigtunnel-server
+Version: 0.1.0-1
+Section: net
+Priority: optional
+Architecture: all
+Maintainer: EnigTech LLC <enigtunnel@enigtech.com>
+Homepage: https://github.com/enigtech-labs/enigtunnel
+Depends: openssh-server (>= 1:8.2p1), adduser
+Description: Tunnel-only SSH account for enigtunnel clients
+ Adds a restricted "enigtunnel-server" account to the host's existing
+ OpenSSH server through a drop-in in /etc/ssh/sshd_config.d. The account
+ accepts listed public keys only, gets no shell, terminal, command or agent/X11 forwarding, and
+ may only open TCP port forwards (ssh -N -R / -L), as used by the
+ enigtunnel package on client hosts.
+ .
+ Client public keys go in /etc/enigtunnel-server/authorized_keys, one line
+ per client. No second sshd instance is started.

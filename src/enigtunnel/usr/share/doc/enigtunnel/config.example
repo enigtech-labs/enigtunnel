@@ -1,0 +1,27 @@
+# Example /etc/enigtunnel/config (Nginx-style subset).
+# One `tunnel NAME { ... }` block per SSH server; enable it with
+#   systemctl enable --now enigtunnel@NAME.service
+# host/port/user identify the SSH connection; `port` is the SSH port.
+# Mappings (first endpoint is always the listener):
+#   reverse          REMOTE_LISTEN LOCAL_DEST   (ssh -R)
+#   forward          LOCAL_LISTEN  REMOTE_DEST  (ssh -L)
+#   dynamic-reverse  REMOTE_LISTEN              (ssh -R, SOCKS; destinations reached locally)
+#   dynamic-forward  LOCAL_LISTEN               (ssh -D, SOCKS; destinations reached remotely)
+# A block may hold any number and mix of mappings.
+# WARNING: SOCKS listeners have no login. `dynamic-reverse` gives everyone who
+# can reach that port on the server, its local users included, access to
+# everything this client can reach. A non-loopback or `*` address opens the
+# proxy to the network.
+# Endpoints are address:port; IPv6 literals use [address]:port.
+# All servers use /etc/enigtunnel/identity and /etc/enigtunnel/known_hosts.
+
+tunnel office {
+    host ssh.example.invalid;
+    port 22;
+    user enigtunnel-server;
+
+    reverse         127.0.0.1:7322 127.0.0.1:22;
+    forward         127.0.0.1:8080 127.0.0.1:80;
+    dynamic-reverse 127.0.0.1:1080;
+    dynamic-forward 127.0.0.1:1081;
+}
