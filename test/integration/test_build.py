@@ -9,7 +9,7 @@ from pathlib import Path
 
 from support import PROJECT, require
 
-VERSION = "0.1.0-1"
+VERSION = "0.1.1-1"
 CONTENTS = {
     "enigtunnel": {
         "usr/lib/enigtunnel/enigtunnel.py": "-rwxr-xr-x",
@@ -83,7 +83,7 @@ class Packages(unittest.TestCase):
                 self.assertEqual(self.output("-f", self.deb(name), "Version").strip(), VERSION)
                 self.assertEqual(self.output("-f", self.deb(name), "Architecture").strip(), "all")
                 self.assertEqual(self.output("-f", self.deb(name), "Maintainer").strip(),
-                                 "EnigTech LLC <enigtunnel@enigtech.com>")
+                                 "EnigTech LLC <support@enigtech.com>")
                 self.assertEqual(self.output("-f", self.deb(name), "Homepage").strip(),
                                  "https://github.com/enigtech-labs/enigtunnel")
 

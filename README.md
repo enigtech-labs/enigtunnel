@@ -32,17 +32,17 @@ with `#` are explanations.
 On both machines, into the same folder that you use for the next steps:
 
 ```sh
-base=https://github.com/enigtech-labs/enigtunnel/releases/download/v0.1.0
+base=https://github.com/enigtech-labs/enigtunnel/releases/download/v0.1.1
 curl -fLO "$base/SHA256SUMS"
-curl -fLO "$base/enigtunnel-server_0.1.0-1_all.deb"   # on the server
-curl -fLO "$base/enigtunnel_0.1.0-1_all.deb"          # on the client
+curl -fLO "$base/enigtunnel-server_0.1.1-1_all.deb"   # on the server
+curl -fLO "$base/enigtunnel_0.1.1-1_all.deb"          # on the client
 ```
 
 ### 1. Server: install
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-sudo apt install ./enigtunnel-server_0.1.0-1_all.deb
+sudo apt install ./enigtunnel-server_0.1.1-1_all.deb
 ```
 
 Check that the restrictions are active. The command must print these four lines:
@@ -64,7 +64,7 @@ cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-sudo apt install ./enigtunnel_0.1.0-1_all.deb
+sudo apt install ./enigtunnel_0.1.1-1_all.deb
 # Delete the placeholder, but only if it is still empty.
 sudo find /etc/enigtunnel/identity -empty -delete
 sudo ssh-keygen -q -t ed25519 -N '' -C "$(hostname)" -f /etc/enigtunnel/identity
