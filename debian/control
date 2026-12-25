@@ -1,7 +1,7 @@
 Source: enigtunnel
 Section: net
 Priority: optional
-Maintainer: EnigTech LLC <enigtunnel@enigtech.com>
+Maintainer: EnigTech LLC <support@enigtech.com>
 Build-Depends: debhelper-compat (= 13),
                openssh-client <!nocheck>,
                openssh-server <!nocheck>,

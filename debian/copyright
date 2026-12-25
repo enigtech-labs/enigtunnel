@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: EnigTunnel
-Upstream-Contact: EnigTech LLC <enigtunnel@enigtech.com>
+Upstream-Contact: EnigTech LLC <support@enigtech.com>
 Source: https://github.com/enigtech-labs/enigtunnel
 
 Files: *
