@@ -1,0 +1,42 @@
+Source: enigtunnel
+Section: net
+Priority: optional
+Maintainer: EnigTech LLC <enigtunnel@enigtech.com>
+Build-Depends: debhelper-compat (= 13),
+               openssh-client <!nocheck>,
+               openssh-server <!nocheck>,
+               python3 <!nocheck>,
+               python3-pyparsing <!nocheck>
+Standards-Version: 4.6.2
+Homepage: https://github.com/enigtech-labs/enigtunnel
+Rules-Requires-Root: no
+
+Package: enigtunnel
+Architecture: all
+Depends: ${misc:Depends},
+         adduser,
+         openssh-client,
+         python3,
+         python3-pyparsing,
+         systemd
+Description: Supervised OpenSSH tunnels to multiple servers
+ Runs one systemd instance (enigtunnel@NAME.service) per configured SSH
+ server, each carrying any mix of reverse, forward and SOCKS mappings
+ from the Nginx-style /etc/enigtunnel/config. The operator provisions
+ the configuration, private key and known_hosts, then explicitly enables
+ each instance. Installation never enables or starts tunnels.
+
+Package: enigtunnel-server
+Architecture: all
+Depends: ${misc:Depends},
+         adduser,
+         openssh-server (>= 1:8.2p1)
+Description: Tunnel-only SSH account for enigtunnel clients
+ Adds a restricted "enigtunnel-server" account to the host's existing
+ OpenSSH server through a drop-in in /etc/ssh/sshd_config.d. The account
+ accepts listed public keys only, gets no shell, terminal, command or
+ agent/X11 forwarding, and may only open TCP port forwards (ssh -N -R / -L),
+ as used by the enigtunnel package on client hosts.
+ .
+ Client public keys go in /etc/enigtunnel-server/authorized_keys, one line
+ per client. No second sshd instance is started.

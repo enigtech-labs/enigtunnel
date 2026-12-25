@@ -1,3 +1,12 @@
-dist/
 __pycache__/
 *.pyc
+
+# made by dpkg-buildpackage
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper
+/debian/*.debhelper.log
+/debian/enigtunnel/
+/debian/enigtunnel-server/
