@@ -8,16 +8,14 @@ import unittest
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
-BUILD = PROJECT / "deploy/build/build.sh"
+DEBIAN = PROJECT / "debian"
 
 CLIENT = PROJECT / "src/enigtunnel"
-CLIENT_SCRIPTS = PROJECT / "deploy/package/enigtunnel"
 RUNNER = CLIENT / "usr/lib/enigtunnel/enigtunnel.py"
 UNIT = CLIENT / "usr/lib/systemd/system/enigtunnel@.service"
 EXAMPLE = CLIENT / "usr/share/doc/enigtunnel/config.example"
 
 SERVER = PROJECT / "src/enigtunnel-server"
-SERVER_SCRIPTS = PROJECT / "deploy/package/enigtunnel-server"
 DROPIN = SERVER / "etc/ssh/sshd_config.d/10-enigtunnel-server.conf"
 TEMPLATE = SERVER / "usr/share/enigtunnel-server/authorized_keys.template"
 
@@ -41,13 +39,28 @@ def load_runner():
     return module
 
 
-def control_fields(directory):
-    fields = {}
-    for line in (directory / "control").read_text(encoding="utf-8").splitlines():
-        if line and not line.startswith(" ") and ":" in line:
-            key, value = line.split(":", 1)
-            fields[key] = value.strip()
-    return fields
+def script(package, name):
+    """Path of a maintainer script, for example debian/enigtunnel.postinst."""
+    return DEBIAN / f"{package}.{name}"
+
+
+def control_fields(package):
+    """The fields of one package in debian/control, with folded lines joined."""
+    for paragraph in (DEBIAN / "control").read_text(encoding="utf-8").split("\n\n"):
+        fields, key = {}, None
+        for line in paragraph.splitlines():
+            if line.startswith(" "):
+                fields[key] += line
+            else:
+                key, value = line.split(":", 1)
+                fields[key] = value.strip()
+        if fields.get("Package") == package:
+            return fields
+    raise AssertionError(f"debian/control has no package {package}")
+
+
+def depends(package):
+    return {" ".join(d.split()) for d in control_fields(package)["Depends"].split(",")}
 
 
 TWO_SERVERS = """

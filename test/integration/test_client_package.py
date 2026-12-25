@@ -7,22 +7,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from support import CLIENT, CLIENT_SCRIPTS, EXAMPLE, RUNNER, UNIT, control_fields, load_runner
+from support import CLIENT, DEBIAN, EXAMPLE, RUNNER, UNIT, control_fields, depends, load_runner, script
 
 
 class ControlMetadata(unittest.TestCase):
     def test_architecture_independent_with_runtime_dependencies(self):
-        fields = control_fields(CLIENT_SCRIPTS)
-        self.assertEqual(fields["Package"], "enigtunnel")
-        self.assertEqual(fields["Architecture"], "all")
-        depends = {d.strip().split()[0] for d in fields["Depends"].split(",")}
-        self.assertTrue({"python3", "python3-pyparsing", "openssh-client", "systemd", "adduser"} <= depends)
+        self.assertEqual(control_fields("enigtunnel")["Architecture"], "all")
+        self.assertEqual(depends("enigtunnel"), {"${misc:Depends}", "python3", "python3-pyparsing",
+                                                 "openssh-client", "systemd", "adduser"})
 
     def test_operator_configuration_is_not_a_packaged_conffile(self):
         self.assertFalse((CLIENT / "etc").exists())
-        conffiles = CLIENT_SCRIPTS / "conffiles"
-        if conffiles.exists():
-            self.assertNotIn("/etc/enigtunnel", conffiles.read_text())
+        self.assertNotIn("etc", (DEBIAN / "enigtunnel.install").read_text(encoding="utf-8"))
         self.assertTrue(EXAMPLE.is_file())
         load_runner().parse_config(EXAMPLE.read_text(encoding="utf-8"))
 
@@ -50,12 +46,12 @@ class MaintainerScripts(unittest.TestCase):
     SCRIPTS = ("postinst", "prerm", "postrm")
 
     def read(self, name):
-        return (CLIENT_SCRIPTS / name).read_text(encoding="utf-8")
+        return script("enigtunnel", name).read_text(encoding="utf-8")
 
     def test_scripts_are_executable_posix_shell(self):
         for name in self.SCRIPTS:
             with self.subTest(script=name):
-                path = CLIENT_SCRIPTS / name
+                path = script("enigtunnel", name)
                 self.assertTrue(os.access(path, os.X_OK))
                 self.assertTrue(self.read(name).startswith("#!/bin/sh"))
                 subprocess.run(["sh", "-n", str(path)], check=True)
@@ -142,7 +138,7 @@ class MaintainerScripts(unittest.TestCase):
             )
             stub.chmod(0o755)
             env = dict(os.environ, PATH=f"{stub_dir}:{os.environ['PATH']}")
-            subprocess.run(["sh", str(CLIENT_SCRIPTS / "prerm"), action], check=True, env=env)
+            subprocess.run(["sh", str(script("enigtunnel", "prerm")), action], check=True, env=env)
             return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
     def test_removal_stops_and_disables_only_this_packages_instances(self):

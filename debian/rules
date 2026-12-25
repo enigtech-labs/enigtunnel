@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+
+# SOURCE_DATE_EPOCH, from debian/changelog
+include /usr/share/dpkg/pkg-info.mk
+
+# One thread, so that the number of processors cannot change the packages.
+export DPKG_DEB_THREADS_MAX = 1
+
+%:
+	dh $@
+
+# The other tests build the packages themselves; see CONTRIBUTING.md.
+override_dh_auto_test:
+	test/run.sh unit
+
+# Installing must never enable or start a tunnel.
+override_dh_installsystemd:
+
+# The same source gives the same files, whatever its file times are.
+execute_after_dh_fixperms:
+	find debian/enigtunnel debian/enigtunnel-server -exec touch -h -d @$(SOURCE_DATE_EPOCH) {} +
+
+# The default compression differs between Debian and Ubuntu.
+override_dh_builddeb:
+	dh_builddeb -- -Zxz -z6

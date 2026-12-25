@@ -133,7 +133,7 @@ Please report vulnerabilities [privately](SECURITY.md).
 
 - [Client guide](doc/client.md) and [server guide](doc/server.md): all settings, status and
   logs, removal, troubleshooting
-- [Changes](CHANGELOG.md)
+- [Changes](debian/changelog)
 - [Build and contribute](CONTRIBUTING.md)
 - Questions and problems: [GitHub Issues](https://github.com/enigtech-labs/enigtunnel/issues)
 

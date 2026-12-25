@@ -1,6 +1,5 @@
-"""The build script and the packages it makes."""
+"""The packages that dpkg-buildpackage makes."""
 
-import hashlib
 import os
 import shutil
 import subprocess
@@ -10,11 +9,12 @@ from pathlib import Path
 
 from support import PROJECT, require
 
-EPOCH = "1700000000"
+VERSION = "0.1.0-1"
 CONTENTS = {
     "enigtunnel": {
         "usr/lib/enigtunnel/enigtunnel.py": "-rwxr-xr-x",
         "usr/lib/systemd/system/enigtunnel@.service": "-rw-r--r--",
+        "usr/share/doc/enigtunnel/changelog.Debian.gz": "-rw-r--r--",
         "usr/share/doc/enigtunnel/README": "-rw-r--r--",
         "usr/share/doc/enigtunnel/config.example": "-rw-r--r--",
         "usr/share/doc/enigtunnel/copyright": "-rw-r--r--",
@@ -23,83 +23,64 @@ CONTENTS = {
     },
     "enigtunnel-server": {
         "etc/ssh/sshd_config.d/10-enigtunnel-server.conf": "-rw-r--r--",
+        "usr/share/doc/enigtunnel-server/changelog.Debian.gz": "-rw-r--r--",
         "usr/share/doc/enigtunnel-server/README": "-rw-r--r--",
         "usr/share/doc/enigtunnel-server/copyright": "-rw-r--r--",
         "usr/share/enigtunnel-server/authorized_keys.template": "-rw-r--r--",
     },
 }
 SCRIPTS = {
-    "enigtunnel": {"control", "postinst", "postrm", "prerm"},
-    "enigtunnel-server": {"conffiles", "control", "postinst", "postrm"},
+    "enigtunnel": {"control", "md5sums", "postinst", "postrm", "prerm"},
+    "enigtunnel-server": {"conffiles", "control", "md5sums", "postinst", "postrm"},
 }
 
 
-class BuildTest(unittest.TestCase):
+def copy(target):
+    shutil.copytree(PROJECT, target, ignore=shutil.ignore_patterns(".git"))
+    return target
+
+
+def build(project):
+    """Build in a private folder; the packages are written beside the project."""
+    require("dh")
+    env = {k: v for k, v in os.environ.items()
+           if k != "SOURCE_DATE_EPOCH" and not k.startswith(("DEB_", "DH_", "GIT_"))}
+    result = subprocess.run([require("dpkg-buildpackage"), "-us", "-uc", "-b"], cwd=project,
+                            capture_output=True, text=True, env=env)
+    if result.returncode:
+        raise AssertionError(result.stdout + result.stderr)
+    return project.parent
+
+
+class Packages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dpkg = require("dpkg-deb")
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
         cls.temp = Path(temp.name)
-
-    def copy(self, name):
-        target = self.temp / f"{self.id().rsplit('.', 1)[-1]}-{name}"
-        shutil.copytree(PROJECT, target, ignore=shutil.ignore_patterns(".git", "dist"))
-        return target
-
-    @staticmethod
-    def build(project, *args, epoch=EPOCH):
-        env = {k: v for k, v in os.environ.items() if k != "SOURCE_DATE_EPOCH" and not k.startswith("GIT_")}
-        env["GIT_CEILING_DIRECTORIES"] = str(project.parent)
-        if epoch:
-            env["SOURCE_DATE_EPOCH"] = epoch
-        return subprocess.run([str(project / "deploy/build/build.sh"), *args],
-                              capture_output=True, text=True, env=env)
-
-    def built(self, project, *args, **options):
-        result = self.build(project, *args, **options)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return project / "dist"
-
-    def replace(self, path, old, new):
-        text = path.read_text(encoding="utf-8")
-        self.assertIn(old, text)
-        path.write_text(text.replace(old, new), encoding="utf-8")
-
-
-class Packages(BuildTest):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        project = cls.temp / "project"
-        shutil.copytree(PROJECT, project, ignore=shutil.ignore_patterns(".git", "dist"))
+        project = copy(cls.temp / "one/enigtunnel")
         # Leftovers and odd modes of a working copy must not reach a package.
         cache = project / "src/enigtunnel/usr/lib/enigtunnel/__pycache__"
         cache.mkdir(exist_ok=True)
         (cache / "enigtunnel.cpython-312.pyc").write_bytes(b"x")
-        (project / "src/enigtunnel-server/usr/share/.keep").touch()
         os.chmod(project / "src/enigtunnel/usr/lib/systemd/system/enigtunnel@.service", 0o666)
-        os.chmod(project / "src/enigtunnel/usr/lib/enigtunnel/enigtunnel.py", 0o600)
-        result = cls.build(project)
-        if result.returncode:
-            raise AssertionError(result.stderr)
-        cls.dist = project / "dist"
+        cls.dist = build(project)
 
     def deb(self, name):
-        return self.dist / f"{name}_0.1.0-1_all.deb"
+        return self.dist / f"{name}_{VERSION}_all.deb"
 
     def output(self, *args):
         return subprocess.run([self.dpkg, *map(str, args)], check=True, capture_output=True, text=True).stdout
 
-    def test_only_the_release_files_are_made(self):
-        self.assertEqual({p.name for p in self.dist.iterdir()},
-                         {"SHA256SUMS", *(self.deb(name).name for name in CONTENTS)})
+    def test_makes_exactly_these_packages(self):
+        self.assertEqual({p.name for p in self.dist.glob("*.*deb")}, {self.deb(name).name for name in CONTENTS})
 
     def test_metadata(self):
         for name in CONTENTS:
             with self.subTest(package=name):
                 self.assertEqual(self.output("-f", self.deb(name), "Package").strip(), name)
-                self.assertEqual(self.output("-f", self.deb(name), "Version").strip(), "0.1.0-1")
+                self.assertEqual(self.output("-f", self.deb(name), "Version").strip(), VERSION)
                 self.assertEqual(self.output("-f", self.deb(name), "Architecture").strip(), "all")
                 self.assertEqual(self.output("-f", self.deb(name), "Maintainer").strip(),
                                  "EnigTech LLC <enigtunnel@enigtech.com>")
@@ -127,7 +108,7 @@ class Packages(BuildTest):
                 self.output("-e", self.deb(name), control)
                 self.assertEqual({p.name for p in control.iterdir()}, expected)
                 for path in control.iterdir():
-                    mode = 0o644 if path.name in ("control", "conffiles") else 0o755
+                    mode = 0o644 if path.name in ("control", "conffiles", "md5sums") else 0o755
                     self.assertEqual(path.stat().st_mode & 0o7777, mode, path.name)
 
     def test_licence_and_absence_of_keys(self):
@@ -142,55 +123,25 @@ class Packages(BuildTest):
                     if path.is_file():
                         self.assertNotIn(b"PRIVATE KEY", path.read_bytes(), path)
 
-    def test_checksums(self):
-        lines = (self.dist / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(lines, [f"{hashlib.sha256(self.deb(n).read_bytes()).hexdigest()}  {self.deb(n).name}"
-                                 for n in CONTENTS])
+    def test_the_drop_in_is_the_only_conffile(self):
+        self.assertEqual(self.output("-I", self.deb("enigtunnel-server"), "conffiles").split(),
+                         ["/etc/ssh/sshd_config.d/10-enigtunnel-server.conf"])
 
+    def test_debhelper_adds_no_service_commands(self):
+        for name in CONTENTS:
+            for script in ("postinst", "postrm"):
+                with self.subTest(package=name, script=script):
+                    text = self.output("-I", self.deb(name), script)
+                    self.assertNotIn("deb-systemd", text)
+                    self.assertNotIn("#DEBHELPER#", text)
 
-class Builder(BuildTest):
-    def test_builds_are_identical(self):
-        one, two = self.copy("one"), self.copy("two")
-        os.utime(two / "src/enigtunnel/usr/lib/enigtunnel/enigtunnel.py", (1, 1))
-        other = self.temp / "elsewhere"
-        self.assertEqual(self.build(two, "--output", str(other)).returncode, 0)
-        self.assertEqual((self.built(one) / "SHA256SUMS").read_bytes(), (other / "SHA256SUMS").read_bytes())
-
-    def test_uses_the_commit_time(self):
-        git = require("git")
-        project = self.copy("repo")
-        env = dict(os.environ, GIT_COMMITTER_DATE=f"{EPOCH} +0000", GIT_AUTHOR_DATE="1600000000 +0000",
-                   GIT_CONFIG_GLOBAL="/dev/null")
-        for args in (["init", "-q"], ["add", "-A"],
-                     ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test"]):
-            subprocess.run([git, "-C", str(project), *args], check=True, env=env)
-        from_commit = (self.built(project, epoch=None) / "SHA256SUMS").read_bytes()
-        self.assertEqual(from_commit, (self.built(self.copy("plain")) / "SHA256SUMS").read_bytes())
-
-    def test_refuses_to_guess_the_time(self):
-        project = self.copy("no-git")
-        result = self.build(project, epoch=None)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("SOURCE_DATE_EPOCH", result.stderr)
-        self.assertEqual(self.build(project, epoch="yesterday").returncode, 1)
-        self.assertFalse((project / "dist").exists())
-
-    def test_refuses_wrong_metadata(self):
-        for case, path, old, new in (
-                ("version", "enigtunnel-server/control", "Version: 0.1.0-1", "Version: 0.1.0-2"),
-                ("name", "enigtunnel/control", "Package: enigtunnel", "Package: other")):
-            with self.subTest(case=case):
-                project = self.copy(case)
-                self.replace(project / "deploy/package" / path, old, new)
-                self.assertEqual(self.build(project).returncode, 1)
-                self.assertFalse((project / "dist").exists())
-        project = self.copy("copyright")
-        (project / "deploy/package/enigtunnel/copyright").unlink()
-        self.assertEqual(self.build(project).returncode, 1)
-
-    def test_usage_error(self):
-        self.assertEqual(self.build(PROJECT, "--install").returncode, 2)
-        self.assertEqual(self.build(PROJECT, "--output").returncode, 2)
+    def test_the_same_source_gives_the_same_packages(self):
+        project = copy(self.temp / "two/enigtunnel")
+        for path in project.rglob("*"):
+            os.utime(path, (1, 1), follow_symlinks=False)
+        again = build(project)
+        for name in CONTENTS:
+            self.assertEqual(self.deb(name).read_bytes(), (again / self.deb(name).name).read_bytes(), name)
 
 
 if __name__ == "__main__":

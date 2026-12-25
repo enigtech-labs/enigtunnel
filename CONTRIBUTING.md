@@ -9,8 +9,7 @@ described in [SECURITY.md](SECURITY.md). For a larger change, please open an iss
 | Folder | Content |
 |---|---|
 | `src/<package>/` | Files as they are installed |
-| `deploy/package/<package>/` | Package metadata and maintainer scripts |
-| `deploy/build/build.sh` | Builds both packages |
+| `debian/` | Standard Debian packaging for both packages, with the [changes](debian/changelog) |
 | `test/` | Unit and integration tests |
 
 ## Test
@@ -18,7 +17,7 @@ described in [SECURITY.md](SECURITY.md). For a larger change, please open an iss
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install python3-pyparsing openssh-client openssh-server systemd dpkg git
+sudo apt install build-essential debhelper python3-pyparsing openssh-client openssh-server systemd
 test/run.sh
 ```
 
@@ -27,16 +26,15 @@ affected tests instead, set `ENIGTUNNEL_SKIP_MISSING=1`. A change of behaviour n
 
 ## Build
 
+With the packages above installed:
+
 ```sh
-deploy/build/build.sh
+dpkg-buildpackage -us -uc -b
 ```
 
-This writes both packages and `SHA256SUMS` to `dist/`. The files depend only on the commit
-and on the system's `dpkg` and `xz`, so two builds on the same system release are identical.
-Release files are built on the system that the release notes name.
-
-Outside a git checkout, for example from a source archive, set `SOURCE_DATE_EPOCH` to a time
-in seconds since 1970. To get the release files, use the time of the release commit.
+This writes both packages to the folder above the repository. `debian/changelog` gives the
+version and the build time, so the same source gives identical packages on the same system
+release. The release notes name the system that built the release files.
 
 ## License
 
